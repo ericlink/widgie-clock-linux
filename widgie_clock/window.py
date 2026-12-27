@@ -11,7 +11,7 @@ gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell
 
 from widgie_clock.autostart import set_enabled
-from widgie_clock.clock import draw_clock, hand_angles
+from widgie_clock.clock import draw_clock, hand_angles, paint_delay_ms
 from widgie_clock.menu import lock_label, menu_click
 from widgie_clock.outputs import choose_output, list_outputs
 from widgie_clock.placement import clamp_origin, default_origin
@@ -75,8 +75,8 @@ class ClockOverlay:
         self.face.set_content_width(self.size)
         self.face.set_content_height(self.size)
         self.face.set_draw_func(self._draw)
-        self.face.add_tick_callback(self._on_tick)
         self.window.set_child(self.face)
+        self._schedule_second()
 
         self._drag = Gtk.GestureDrag()
         self._drag.set_button(1)
@@ -194,11 +194,16 @@ class ClockOverlay:
     def _draw(self, _area, cr, width: int, height: int) -> None:
         draw_clock(cr, width, height, hand_angles(datetime.now()))
 
-    def _on_tick(self, widget, _frame_clock, _data=None) -> bool:
-        widget.queue_draw()
+    def _schedule_second(self) -> None:
+        delay_ms = paint_delay_ms(datetime.now().microsecond)
+        GLib.timeout_add(delay_ms, self._on_second)
+
+    def _on_second(self) -> bool:
+        self.face.queue_draw()
         if self.settings.locked:
             self._apply_input()
-        return GLib.SOURCE_CONTINUE
+        self._schedule_second()
+        return GLib.SOURCE_REMOVE
 
     def _on_drag_begin(self, _gesture, _x, _y) -> None:
         self._drag_origin = (self.left, self.top)
