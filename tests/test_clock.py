@@ -4,7 +4,7 @@ from datetime import datetime
 
 import cairo
 
-from widgie_clock.clock import DESIGN, draw_clock, hand_angles
+from widgie_clock.clock import DESIGN, draw_clock, hand_angles, paint_delay_ms
 
 
 def _pixel(surface: cairo.ImageSurface, x: int, y: int) -> tuple[int, int, int, int]:
@@ -28,15 +28,22 @@ class HandAngleTests(unittest.TestCase):
         self.assertEqual(angles.minute, 0.0)
         self.assertEqual(angles.second, 0.0)
 
-    def test_continuous_sweep(self) -> None:
+    def test_half_second_past_the_minute(self) -> None:
         angles = hand_angles(datetime(2026, 1, 1, 15, 30, 30))
         self.assertAlmostEqual(angles.second, 180.0)
         self.assertAlmostEqual(angles.minute, 183.0)
         self.assertAlmostEqual(angles.hour, 105.25)
 
-    def test_fractional_second(self) -> None:
-        angles = hand_angles(datetime(2026, 1, 1, 0, 0, 0, 500_000))
-        self.assertAlmostEqual(angles.second, 3.0)
+    def test_second_hand_steps(self) -> None:
+        whole = hand_angles(datetime(2026, 1, 1, 0, 0, 0))
+        half = hand_angles(datetime(2026, 1, 1, 0, 0, 0, 500_000))
+        self.assertEqual(half, whole)
+        self.assertEqual(half.second, 0.0)
+
+    def test_paint_waits_until_just_after_the_second(self) -> None:
+        self.assertEqual(paint_delay_ms(0), 1020)
+        self.assertEqual(paint_delay_ms(500_000), 520)
+        self.assertEqual(paint_delay_ms(990_000), 30)
 
 
 class FaceTests(unittest.TestCase):

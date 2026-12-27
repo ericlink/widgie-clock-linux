@@ -25,19 +25,25 @@ class HandAngles:
     second: float
 
 
-def hand_angles(moment: datetime) -> HandAngles:
-    """Match WidgieClock.Services.ClockService.GetAngles.
+def paint_delay_ms(microsecond: int) -> int:
+    """Milliseconds until 20ms after the next whole second.
 
-    Hands sweep continuously. Noon and midnight are 0 degrees, and angles
-    increase clockwise, which is Cairo's positive rotation in a y-down space.
+    The face is drawn once per second. Waiting past the boundary means the
+    painted second has already rolled over.
     """
 
-    total_seconds = (
-        moment.hour * 3600
-        + moment.minute * 60
-        + moment.second
-        + moment.microsecond / 1_000_000
-    )
+    return (1_000_000 - (microsecond % 1_000_000)) // 1000 + 20
+
+
+def hand_angles(moment: datetime) -> HandAngles:
+    """Match WidgieClock.Services.ClockService.GetAngles, stepped each second.
+
+    The second hand jumps to the current whole second instead of sweeping.
+    Noon and midnight are 0 degrees, and angles increase clockwise, which is
+    Cairo's positive rotation in a y-down space.
+    """
+
+    total_seconds = moment.hour * 3600 + moment.minute * 60 + moment.second
     second = total_seconds % 60.0
     minute = (total_seconds / 60.0) % 60.0
     hour = (total_seconds / 3600.0) % 12.0
